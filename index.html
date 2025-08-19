@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Borrowed Books Tracker</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --panel: #f6f7f9;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #0ea5e9;
+      --primary-ink: #0b6ea8;
+      --danger: #ef4444;
+      --shadow: 0 6px 20px rgba(0,0,0,.08);
+    }
+    .dark {
+      --bg: #0b1220;
+      --panel: #101827;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --border: #1f2937;
+      --primary: #38bdf8;
+      --primary-ink: #7dd3fc;
+      --danger: #f87171;
+      --shadow: 0 8px 30px rgba(0,0,0,.4);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      transition: background-color 0.4s ease, color 0.4s ease;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      transition: background-color 0.4s ease, border-color 0.4s ease;
+    }
+    .brand { font-weight: 700; }
+    .settings-btn {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
+    }
+
+    /* Settings panel */
+    .settings {
+      position: fixed; right: 16px; top: 56px; width: 280px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px; box-shadow: var(--shadow);
+      padding: 12px; display: none;
+      transition: background-color 0.4s ease, border-color 0.4s ease;
+    }
+    .settings.open { display: block; }
+    .row { display: flex; align-items: center; justify-content: space-between; padding: 8px; }
+
+    /* Toggle switch */
+    .switch {
+      position: relative; display: inline-block; width: 46px; height: 24px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+      background-color: var(--border); transition: .3s; border-radius: 24px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px;
+      background-color: white; transition: .3s; border-radius: 50%;
+    }
+    input:checked + .slider { background-color: var(--primary); }
+    input:checked + .slider:before { transform: translateX(22px); }
+
+    /* Layout */
+    .container {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 16px; height: calc(100vh - 57px - 30px); padding: 16px;
+    }
+    @media (max-width: 900px) { .container { grid-template-columns: 1fr; height: auto; } }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column;
+      transition: background-color 0.4s ease, border-color 0.4s ease;
+    }
+
+    /* Form */
+    .panel h2 { text-align: center; margin-top: 0; }
+    .input {
+      width: 100%; padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px; margin-bottom: 12px;
+      background: transparent; color: var(--text);
+      transition: background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease;
+    }
+    .input::placeholder { color: var(--muted); }
+    .btn {
+      border: none; padding: 12px; border-radius: 12px;
+      font-weight: 700; cursor: pointer;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+    .btn { background: var(--primary); color: #00111a; }
+    .btn.danger { background: var(--danger); color: #fff; }
+
+    /* List */
+    .list { overflow: auto; flex: 1; margin-top: 8px; }
+    .row-item {
+      display: grid; grid-template-columns: 1fr 1fr auto;
+      gap: 12px; align-items: center;
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; margin-bottom: 8px;
+      transition: background-color 0.4s ease, border-color 0.4s ease;
+    }
+    .empty { text-align: center; color: var(--muted); padding: 20px; }
+
+    /* Footer */
+    footer {
+      position: fixed; bottom: 8px; right: 16px;
+      font-size: 14px; color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">📚 Borrowed Books Tracker</div>
+    <button id="settingsBtn" class="settings-btn">Settings ⚙️</button>
+    <div id="settingsPanel" class="settings">
+      <div class="row">
+        <div>Dark mode</div>
+        <label class="switch">
+          <input type="checkbox" id="darkToggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel">
+      <h2>Borrow Book</h2>
+      <form id="borrowForm">
+        <input class="input" id="name" placeholder="name">
+        <input class="input" id="book" placeholder="book title">
+        <button class="btn" type="submit">Submit</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Borrowed Books</h2>
+      <div id="list" class="list"></div>
+    </section>
+  </main>
+
+  <footer>Made by Max</footer>
+
+  <script>
+    const STORAGE_KEY = 'borrowedBooks_v1';
+    const THEME_KEY = 'prefersDark_v1';
+
+    const store = {
+      all: () => JSON.parse(localStorage.getItem(STORAGE_KEY)) || [],
+      save: (list) => localStorage.setItem(STORAGE_KEY, JSON.stringify(list)),
+      add: (entry) => { const l=store.all(); l.unshift(entry); store.save(l); },
+      remove: (id) => store.save(store.all().filter(x=>x.id!==id))
+    };
+
+    function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+
+    const form=document.getElementById('borrowForm');
+    form.addEventListener('submit',e=>{
+      e.preventDefault();
+      const name=document.getElementById('name').value.trim();
+      const title=document.getElementById('book').value.trim();
+      if(!name||!title) return;
+      store.add({id:uid(),name,title});
+      form.reset();
+      render();
+    });
+
+    const listEl=document.getElementById('list');
+    function render(){
+      const items=store.all();
+      listEl.innerHTML='';
+      if(!items.length){listEl.innerHTML='<div class="empty">No borrowed books yet.</div>';return;}
+      for(const item of items){
+        const row=document.createElement('div');
+        row.className='row-item';
+        row.innerHTML=`<div>${item.title}</div><div>by ${item.name}</div>`;
+        const btn=document.createElement('button');
+        btn.className='btn danger';btn.textContent='Return';
+        btn.onclick=()=>{store.remove(item.id);render();};
+        row.appendChild(btn);
+        listEl.appendChild(row);
+      }
+    }
+
+    // Theme
+    const darkToggle=document.getElementById('darkToggle');
+    function applyTheme(isDark){
+      document.body.classList.toggle('dark',isDark);
+      localStorage.setItem(THEME_KEY,JSON.stringify(isDark));
+      darkToggle.checked=isDark;
+    }
+    const saved=JSON.parse(localStorage.getItem(THEME_KEY)||'null');
+    applyTheme(saved!==null?saved:window.matchMedia('(prefers-color-scheme: dark)').matches);
+    darkToggle.addEventListener('change',()=>applyTheme(darkToggle.checked));
+
+    // Settings toggle
+    const settingsBtn=document.getElementById('settingsBtn');
+    const settingsPanel=document.getElementById('settingsPanel');
+    settingsBtn.onclick=()=>settingsPanel.classList.toggle('open');
+
+    render();
+  </script>
+</body>
+</html>
